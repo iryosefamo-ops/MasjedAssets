@@ -1,0 +1,8 @@
+{
+  "appId": "ir.masjed.sarasiyab.assets",
+  "appName": "مدیریت اموال مسجد",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
