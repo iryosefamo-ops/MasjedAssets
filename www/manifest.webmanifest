@@ -1,0 +1,12 @@
+{
+  "name": "سامانه مدیریت اموال مسجد حضرت صاحب‌الزمان (عج) سراسیاب",
+  "short_name": "اموال مسجد",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f0df",
+  "theme_color": "#063b30",
+  "description": "سامانه مدیریت و ثبت دارایی‌های مسجد"
+}
