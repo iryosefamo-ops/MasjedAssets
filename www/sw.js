@@ -1,5 +1,5 @@
-const CACHE='masjed-assets-v5';
-const CORE=['./','./index.html','./manifest.webmanifest','./assets/mosque-hero.svg','./vendor/xlsx.full.min.js'];
+const CACHE='masjed-assets-v6';
+const CORE=['./','./index.html','./manifest.webmanifest','./assets/mosque-hero.svg','./vendor/xlsx.full.min.js','./vendor/qrcode.min.js'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(CORE);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET'||new URL(req.url).origin!==self.location.origin)return;
