@@ -211,7 +211,14 @@ async function saveExportFile(base64,name,mime){
  }
  const binary=atob(base64),bytes=new Uint8Array(binary.length);
  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
- downloadBlob(new Blob([bytes],{type:mime}),name,mime);
+ const blob=new Blob([bytes],{type:mime});
+ const file=new File([blob],name,{type:mime});
+ if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+  try{await navigator.share({files:[file],title:name,text:'پشتیبان اطلاعات اموال مسجد'});return;}
+  catch(e){if(e&&e.name==='AbortError')return;console.warn('Native share unavailable; using download fallback',e);}
+ }
+ downloadBlob(blob,name,mime);
+ setTimeout(()=>alert('اگر دانلود خودکار انجام نشد، از منوی اشتراک‌گذاری مرورگر گزینه ذخیره فایل را انتخاب کنید.'),500);
 }
 function importBackup(file){if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);const incoming=Array.isArray(data)?data:data.assets;if(!Array.isArray(incoming))throw new Error('ساختار فایل معتبر نیست');if(!confirm('اطلاعات فایل به فهرست فعلی اضافه شود؟ موارد هم‌کد جایگزین نمی‌شوند.'))return;const known=new Set(assets.map(a=>String(a.code)));let added=0;incoming.forEach(a=>{if(a&&a.code&&!known.has(String(a.code))){assets.push(a);known.add(String(a.code));added++}});save();alert(added+' مال بازیابی شد.');}catch(e){alert('فایل پشتیبان معتبر نیست.')} };reader.readAsText(file)}
 function printEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
