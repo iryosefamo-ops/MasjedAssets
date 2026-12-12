@@ -38,6 +38,33 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Apply original mosque app icon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+          mkdir -p assets
+          base64 -d android-icon.png.b64 > assets/app-icon.png
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Image.open("assets/app-icon.png").convert("RGBA")
+          root = Path("android/app/src/main/res")
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in densities.items():
+              target = root / folder
+              target.mkdir(parents=True, exist_ok=True)
+              icon = source.resize((size, size), Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  icon.save(target / name, format="PNG", optimize=True)
+          print("Original mosque icon applied to Android launcher resources.")
+          PY
+
       - name: Sync web app into Android
         run: npx cap sync android
 
