@@ -161,18 +161,20 @@ function printQR(){const box=document.getElementById('qrCanvas');if(!box)return;
 async function startScanner(){if(!('BarcodeDetector' in window)){alert('این مرورگر اسکن QR را پشتیبانی نمی‌کند. از ورود دستی کد استفاده کنید یا Chrome به‌روز را امتحان کنید.');return}try{const detector=new BarcodeDetector({formats:['qr_code']});scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const video=document.getElementById('cameraVideo');video.srcObject=scanStream;video.style.display='block';await video.play();const scan=async()=>{if(!scanStream)return;try{if(video.readyState>=2){const codes=await detector.detect(video);if(codes.length&&codes[0].rawValue){document.getElementById('scanCode').value=codes[0].rawValue;stopScanner();findByCode();return}}}catch(e){}scanTimer=setTimeout(scan,350)};scan()}catch(e){alert('دسترسی دوربین برقرار نشد. مجوز دوربین و استفاده از HTTPS را بررسی کنید.')}}
 function stopScanner(){if(scanTimer)clearTimeout(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}const v=document.getElementById('cameraVideo');if(v){v.pause();v.srcObject=null;v.style.display='none'}}function reportRows(){return [['ردیف','نام مال','کد اموال','دسته‌بندی','محل استقرار','وضعیت','تاریخ ثبت','توضیحات'],...assets.map((a,i)=>[i+1,a.name,a.code,a.category,a.place,a.status,a.date||'',a.desc||''])]}
 
-function exportExcel(){
-  const rows=reportRows();
-  if(!window.XLSX){alert('کتابخانه ساخت XLSX بارگذاری نشده است. اتصال اینترنت را بررسی و دوباره تلاش کنید. برای حفظ اطلاعات، خروجی پشتیبان JSON نیز در دسترس است.');return}
-  const ws=XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols']=[{wch:8},{wch:30},{wch:18},{wch:20},{wch:24},{wch:18},{wch:16},{wch:40}];
-  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(rows.length-1,0),c:7}})};
-  ws['!views']=[{rightToLeft:true,state:'frozen',ySplit:1}];
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'فهرست اموال');
-  XLSX.writeFile(wb,'گزارش-اموال-مسجد.xlsx',{bookType:'xlsx'});
+async function exportExcel(){
+  try{
+    if(!window.XLSX){alert('کتابخانه اکسل در دسترس نیست. برنامه را یک‌بار ببندید و دوباره باز کنید.');return}
+    const rows=reportRows(),ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:8},{wch:30},{wch:18},{wch:20},{wch:24},{wch:18},{wch:16},{wch:40}];
+    ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(rows.length-1,0),c:7}})};
+    ws['!views']=[{rightToLeft:true,state:'frozen',ySplit:1}];
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'فهرست اموال');
+    const base64=XLSX.write(wb,{bookType:'xlsx',type:'base64'});
+    await saveExportFile(base64,'گزارش-اموال-مسجد.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }catch(e){console.error('Excel export failed',e);alert('ساخت فایل اکسل ناموفق بود: '+(e.message||'خطای ناشناخته'))}
 }
 function exportCSV(){let rows=reportRows();let csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');downloadBlob(csv,'گزارش-اموال-مسجد.csv','text/csv;charset=utf-8')}
-function downloadBlob(data,name,type){let blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200)}
+function downloadBlob(data,name,type){let blob=data instanceof Blob?data:new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function exportPDF(){
  const includePhotos=!!document.getElementById('pdfIncludePhotos')?.checked;
  const rows=assets.map((a,i)=>`<tr>${includePhotos?`<td class="photo-cell">${a.photo?`<img class="pdf-photo" src="${a.photo}" alt="عکس ${printEsc(a.name)}">`:'—'}</td>`:''}<td>${i+1}</td><td>${printEsc(a.name)}</td><td>${printEsc(a.code)}</td><td>${printEsc(a.category)}</td><td>${printEsc(a.place)}</td><td>${printEsc(a.status)}</td><td>${printEsc(a.date||'')}</td></tr>`).join('');
@@ -182,8 +184,29 @@ function exportPDF(){
  w.document.write(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش اموال مسجد</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#19342e;margin:0}.head{display:flex;align-items:center;gap:18px;background:#073b32;color:#fff;padding:14px 20px;border-bottom:5px solid #c9a44c}.head img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}.head h1{font-size:19px;margin:0 0 7px}.head p{font-size:11px;margin:0;color:#e8dfc3}.meta{display:flex;gap:12px;margin:16px 0}.box{border:1px solid #d9d2c2;border-radius:7px;padding:10px 14px;flex:1;font-size:11px}.box b{display:block;color:#0d5748;font-size:17px;margin-top:5px}table{width:100%;border-collapse:collapse;font-size:9px;table-layout:auto}th{background:#0d5748;color:white;padding:8px 5px;border:1px solid #0d5748}td{padding:6px 4px;border:1px solid #ddd8cb;text-align:center;vertical-align:middle;overflow-wrap:anywhere}tr:nth-child(even){background:#f5f2e9}.pdf-photo{display:block;width:58px;height:52px;object-fit:contain;margin:auto;background:#fff;border:1px solid #e1dacb;border-radius:5px;padding:2px}.foot{margin-top:20px;border-top:1px solid #c9a44c;padding-top:10px;font-size:9px;color:#66766d;display:flex;justify-content:space-between}@media print{.noprint{display:none}tr{break-inside:avoid;page-break-inside:avoid}}</style><body><div class="head">${logo?`<img src="${logo}" alt="لوگوی مسجد">`:''}<div><h1>گزارش جامع اموال</h1><p>مسجد حضرت صاحب‌الزمان (عج) سراسیاب</p></div></div><div class="meta"><div class="box">کل اموال<b>${assets.length}</b></div><div class="box">سالم و فعال<b>${healthy}</b></div><div class="box">نیازمند تعمیر<b>${repair}</b></div><div class="box">از رده خارج<b>${retired}</b></div></div><table><thead><tr>${includePhotos?'<th>تصویر</th>':''}<th>ردیف</th><th>نام مال</th><th>کد اموال</th><th>دسته‌بندی</th><th>محل استقرار</th><th>وضعیت</th><th>تاریخ ثبت</th></tr></thead><tbody>${rows||`<tr><td colspan="${includePhotos?8:7}">هیچ مالی ثبت نشده است.</td></tr>`}</tbody></table><div class="foot"><span>تاریخ تهیه: ${new Date().toLocaleDateString('fa-IR')}</span><span>سامانه مدیریت اموال مسجد حضرت صاحب‌الزمان (عج)</span></div><p class="noprint" style="text-align:center"><button onclick="window.print()">چاپ / ذخیره به‌صورت PDF</button></p><script>window.onload=()=>setTimeout(()=>window.print(),500)<\/script></body></html>`);
  w.document.close();
 }
-function exportBackup(){const payload={schema:1,app:'masjed-assets',exportedAt:new Date().toISOString(),assets};downloadBlob(JSON.stringify(payload,null,2),'پشتیبان-اموال-مسجد.json','application/json;charset=utf-8')}
+async function exportBackup(){
+ try{
+  const payload={schema:1,app:'masjed-assets',exportedAt:new Date().toISOString(),assets};
+  const json=JSON.stringify(payload,null,2),bytes=new TextEncoder().encode(json);
+  let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  await saveExportFile(btoa(binary),'پشتیبان-اموال-مسجد.json','application/json;charset=utf-8');
+ }catch(e){console.error('Backup export failed',e);alert('ساخت فایل پشتیبان ناموفق بود: '+(e.message||'خطای ناشناخته'))}
+}
+async function saveExportFile(base64,name,mime){
+ const cap=window.Capacitor,plugins=cap&&cap.Plugins;
+ if(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform()&&plugins&&plugins.Filesystem){
+  const saved=await plugins.Filesystem.writeFile({path:name,data:base64,directory:'DOCUMENTS',recursive:true});
+  if(plugins.Share&&saved.uri){
+   try{await plugins.Share.share({title:name,text:'فایل خروجی سامانه مدیریت اموال مسجد',url:saved.uri,dialogTitle:'ذخیره یا ارسال فایل'});}
+   catch(e){alert('فایل در پوشه Documents برنامه ذخیره شد. پنجره اشتراک‌گذاری بسته شد.');}
+  }else alert('فایل با موفقیت در پوشه Documents برنامه ذخیره شد.');
+  return;
+ }
+ const binary=atob(base64),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ downloadBlob(new Blob([bytes],{type:mime}),name,mime);
+}
 function importBackup(file){if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);const incoming=Array.isArray(data)?data:data.assets;if(!Array.isArray(incoming))throw new Error('ساختار فایل معتبر نیست');if(!confirm('اطلاعات فایل به فهرست فعلی اضافه شود؟ موارد هم‌کد جایگزین نمی‌شوند.'))return;const known=new Set(assets.map(a=>String(a.code)));let added=0;incoming.forEach(a=>{if(a&&a.code&&!known.has(String(a.code))){assets.push(a);known.add(String(a.code));added++}});save();alert(added+' مال بازیابی شد.');}catch(e){alert('فایل پشتیبان معتبر نیست.')} };reader.readAsText(file)}
 function printEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Backspace'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){closeDrawer();stopScanner();if(document.getElementById('detail').classList.contains('active'))showPage('assets');else if(!document.getElementById('home').classList.contains('active'))showPage('home')}});window.addEventListener('pagehide',stopScanner);refresh();
-</script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}</script></body></html>
+</script><script src="vendor/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}</script></body></html>
