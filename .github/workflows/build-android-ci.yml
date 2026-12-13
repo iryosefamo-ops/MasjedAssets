@@ -37,8 +37,8 @@ jobs:
 
       - name: Generate printer JavaScript bridge
         run: |
-          npx esbuild printer-bridge.js --bundle --format=iife --outfile=printer-bridge.js
-          cp printer-bridge.js www/printer-bridge.js
+          npx esbuild printer-bridge.js --bundle --format=iife --outfile=/tmp/printer-bridge.bundle.js
+          cp /tmp/printer-bridge.bundle.js www/printer-bridge.js
 
       - name: Generate Android project
         run: npx cap add android
