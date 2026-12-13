@@ -192,7 +192,7 @@ function exportPDF(){
  w.document.close();
  window.printPdfNativeFromFrame=async()=>{
   try{
-   const cap=window.Capacitor,printer=cap?.registerPlugin?.('Printer');
+   const cap=window.Capacitor,printer=window.NativePrinter;
    if(cap?.isNativePlatform?.()&&printer?.print){
     const imgs=[...w.document.images];
     await Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(resolve=>{im.onload=resolve;im.onerror=resolve})));
